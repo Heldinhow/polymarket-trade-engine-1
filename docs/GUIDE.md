@@ -49,12 +49,14 @@ bun run index.ts --strategy simulation --slot-offset 2 --rounds 10
 
 ### Included Strategies
 
-The repository ships with two strategies, both designed for simulation only. They are heavily commented and serve as the best starting point for understanding how the engine API works. Read through the source code carefully before writing your own.
+The repository ships with several strategies, each designed to demonstrate different patterns. Read through the source code carefully before writing your own.
 
 | Strategy | `--strategy` flag | File | Description |
 |----------|-------------------|------|-------------|
 | Simulation | `simulation` | `engine/strategy/simulation.ts` | Minimal example. Places a buy at 0.49 immediately, sells at 0.70 on fill, and emergency sells if the sell hasn't filled 30 seconds before market close. Demonstrates `postOrders`, callback chaining, `expireAtMs`, `emergencySells`, and the cleanup return pattern for clearing timers on destroy. |
 | Late Entry | `late-entry` | `engine/strategy/late-entry.ts` | Event-driven strategy that waits for indicator conditions (ATR, gap safety, divergence, peak gap ratio) before entering late in the market window. Demonstrates `ctx.hold()`, `setInterval`-based market ticking, indicator computation, stop-loss logic, and emergency exits. |
+| Two-Sided TP | `two-sided-tp` | `engine/strategy/two-sided-tp.ts` | Buys both UP and DOWN simultaneously at a configurable entry price. On fill, places a take-profit sell at a configurable exit price. No indicators or thresholds — pure market making. Entry/exit/shares configurable via env vars. |
+| ETH-BTC Correlation TP | `eth-btc-correlation-tp` | `engine/strategy/eth-btc-correlation-tp.ts` | Trades ETH by detecting divergence with BTC. Enters when BTC dominant direction leads ETH by >= 20c. Checks historical sync (4/5 windows). Dynamic TP at 1.5x entry price. Requires `MARKET_ASSET=eth`. |
 
 ```bash
 # Run the simulation strategy for 10 rounds
@@ -99,6 +101,17 @@ When `--prod` is confirmed, `process.env.PROD` is set to `"true"` so that strate
 | `WALLET_BALANCE` | string | `"50"` | Simulated wallet balance in USD for paper trading. |
 | `MAX_SESSION_LOSS` | string | `"3"` | Maximum cumulative session loss (in USD) before the engine auto-shuts down. |
 | `FORCE_PROD` | boolean string | `"false"` | Set to `"true"` to skip the interactive production confirmation prompt. |
+| `TWO_SIDED_TP_ENTRY_PRICE` | number | `0.05` | Entry price for both UP and DOWN buys in the two-sided-tp strategy. |
+| `TWO_SIDED_TP_EXIT_PRICE` | number | `0.08` | Take-profit sell price in the two-sided-tp strategy. |
+| `TWO_SIDED_TP_SHARES` | number | `10` | Shares per order in the two-sided-tp strategy. |
+| `ETH_BTC_CORR_MIN_DIVERGENCE` | number | `0.20` | Minimum BTC dominant - ETH same-direction ask to trigger entry. |
+| `ETH_BTC_CORR_MAX_ENTRY_PRICE` | number | `0.40` | Maximum ask price allowed for entry in the eth-btc-correlation-tp strategy. |
+| `ETH_BTC_CORR_SHARES` | number | `10` | Shares per order in the eth-btc-correlation-tp strategy. |
+| `ETH_BTC_CORR_STOP_SEC` | number | `30` | Seconds before slot end to emergency sell if TP not filled. |
+| `ETH_BTC_CORR_SYNC_LOOKBACK` | number | `5` | Number of past resolved windows to check BTC/ETH sync. |
+| `ETH_BTC_CORR_SYNC_THRESHOLD` | number | `0.80` | Minimum fraction of concordant windows (e.g. 4/5 = 0.80). |
+| `ETH_BTC_CORR_REFRESH_MS` | number | `1000` | Polling interval for BTC probability cache. |
+| `ETH_BTC_CORR_SYNC_REFRESH_MS` | number | `60000` | Polling interval for sync rate refresh. |
 
 ### Config Type (utils/config.ts)
 
@@ -305,6 +318,24 @@ Permanently prevents further sell orders from being placed for this market round
 #### ctx.getMarketResult(): MarketData | undefined
 
 Returns `{ openPrice, closePrice }` when available. `openPrice` is the asset price at market open (the "price to beat"). `closePrice` is set after market resolution. Returns `undefined` before market data is available.
+
+#### ctx.setTelemetry(telemetry: StrategyTelemetry): void
+
+Updates optional fields shown in the fixed terminal dashboard. Strategies can report a signal, sync data, or current position without affecting order placement. Missing fields are left unchanged; pass `null` for a field to clear it.
+
+```ts
+ctx.setTelemetry({
+  signal: {
+    baseAsset: "BTC",
+    targetAsset: "ETH",
+    side: "UP",
+    basePrice: 0.6,
+    targetPrice: 0.4,
+    difference: 0.2,
+  },
+  sync: { syncRate: 0.8, concordant: 4, divergent: 1 },
+});
+```
 
 ### OrderRequest
 

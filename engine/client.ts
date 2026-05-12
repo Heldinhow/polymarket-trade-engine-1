@@ -3,6 +3,7 @@ import {
   ClobClient,
   Side,
   OrderType as ClobOrderType,
+  SignatureTypeV2,
   type UserOrderV2 as UserOrder,
   AssetType,
   type TickSize,
@@ -339,6 +340,42 @@ function mapStatus(status: string): Order["status"] {
   }
 }
 
+function placedOrderFailures(count: number, errorMsg: string): PlacedOrder[] {
+  return Array.from({ length: count }, () => ({
+    orderId: "",
+    status: "",
+    success: false,
+    errorMsg,
+  }));
+}
+
+function clobErrorMessage(resp: unknown): string | null {
+  if (!resp || typeof resp !== "object") return null;
+  const error = (resp as { error?: unknown }).error;
+  if (typeof error === "string") return error;
+  if (error !== undefined) return JSON.stringify(error);
+  return null;
+}
+
+function normalizePostOrdersResponse(
+  resp: unknown,
+  orderCount: number,
+): PlacedOrder[] {
+  if (!Array.isArray(resp)) {
+    return placedOrderFailures(
+      orderCount,
+      clobErrorMessage(resp) ?? "unexpected CLOB postOrders response",
+    );
+  }
+
+  return resp.map((r) => ({
+    orderId: r.orderID,
+    status: r.status,
+    success: r.success,
+    errorMsg: r.errorMsg,
+  }));
+}
+
 export class PolymarketEarlyBirdClient implements EarlyBirdClient {
   clob!: ClobClient;
   private readonly _host = "https://clob.polymarket.com";
@@ -354,6 +391,20 @@ export class PolymarketEarlyBirdClient implements EarlyBirdClient {
 
     if (!privateKey?.startsWith("0x")) {
       throw new Error("PRIVATE_KEY env var must be set (0x-prefixed)");
+    }
+
+    this._signer = new Wallet(privateKey);
+
+    if (!this._funder) {
+      throw new Error(
+        "POLY_FUNDER_ADDRESS env var must be set to your Polymarket deposit/funder wallet for CLOB v2 proxy order signing",
+      );
+    }
+
+    if (this._funder.toLowerCase() === this._signer.address.toLowerCase()) {
+      throw new Error(
+        "POLY_FUNDER_ADDRESS must be your Polymarket deposit/funder wallet, not the signer EOA address",
+      );
     }
 
     const builderKey = Env.get("BUILDER_KEY");
@@ -373,8 +424,6 @@ export class PolymarketEarlyBirdClient implements EarlyBirdClient {
         passphrase: builderPassphrase,
       },
     });
-
-    this._signer = new Wallet(privateKey);
   }
 
   async init(): Promise<void> {
@@ -389,7 +438,7 @@ export class PolymarketEarlyBirdClient implements EarlyBirdClient {
       chain: Chain.POLYGON,
       signer: this._signer,
       creds,
-      signatureType: 1, // Magic/Email login
+      signatureType: SignatureTypeV2.POLY_PROXY,
       funderAddress: this._funder,
     });
   }
@@ -425,12 +474,7 @@ export class PolymarketEarlyBirdClient implements EarlyBirdClient {
       }),
     );
 
-    const resp: Array<{
-      orderID: string;
-      status: string;
-      success: boolean;
-      errorMsg: string;
-    }> = await this.clob.postOrders(
+    const resp = await this.clob.postOrders(
       signed.map((order, i) => ({
         order,
         orderType:
@@ -439,12 +483,7 @@ export class PolymarketEarlyBirdClient implements EarlyBirdClient {
             : ClobOrderType.GTC,
       })),
     );
-    return resp.map((r) => ({
-      orderId: r.orderID,
-      status: r.status,
-      success: r.success,
-      errorMsg: r.errorMsg,
-    }));
+    return normalizePostOrdersResponse(resp, orders.length);
   }
 
   async getOpenOrderIds(conditionId: string): Promise<Set<string>> {

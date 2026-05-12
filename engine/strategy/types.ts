@@ -4,6 +4,7 @@ import type { Order, CancelOrderResponse } from "../../utils/trading.ts";
 import type { LogColor } from "../log.ts";
 import type { TickerTracker } from "../../tracker/ticker";
 import type { MarketData } from "../../tracker/api-queue.ts";
+import type { StrategyTelemetry } from "../dashboard.ts";
 
 export type OrderRequest = {
   req: {
@@ -62,6 +63,8 @@ export type StrategyContext = {
   ticker: TickerTracker;
   /** Read-only access to market open/close price data when available. */
   getMarketResult: () => MarketData | undefined;
+  /** Update optional fields shown in the fixed terminal dashboard. */
+  setTelemetry: (telemetry: StrategyTelemetry) => void;
 };
 
 /**

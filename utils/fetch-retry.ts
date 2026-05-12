@@ -1,9 +1,6 @@
 const CURL =
-  process.platform === "darwin"
-    ? "/opt/homebrew/opt/curl/bin/curl"
-    : process.platform === "win32"
-      ? "C:\\Windows\\System32\\curl.exe"
-      : "/usr/bin/curl";
+  process.env.CURL_BIN ??
+  (process.platform === "win32" ? "C:\\Windows\\System32\\curl.exe" : "/usr/bin/curl");
 
 async function curlFetch(
   url: string | URL,
