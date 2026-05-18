@@ -401,3 +401,67 @@ button { font-family: inherit; }
   line-height: 1.8; color: #cbd5e1;
 }
 .rd-tooltip b { color: #f8fafc; display: block; margin-bottom: 4px; }
+
+/* ── Telemetry Panel ────────────────────────────────────────────────────── */
+.telemetry-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 16px;
+}
+.telemetry-section {
+  background: #0f172a;
+  border-radius: 8px;
+  padding: 12px;
+}
+.telemetry-section-title {
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #64748b;
+  margin-bottom: 10px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid #1e293b;
+}
+.telemetry-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.telemetry-table tr {
+  border-bottom: 1px solid #1e293b;
+}
+.telemetry-table tr:last-child {
+  border-bottom: none;
+}
+.telemetry-table td {
+  padding: 6px 0;
+}
+.telemetry-label {
+  color: #64748b;
+  font-size: 0.68rem;
+}
+.telemetry-value {
+  color: #cbd5e1;
+  font-weight: 500;
+  text-align: right;
+  font-size: 0.72rem;
+}
+.telemetry-value.up { color: #4ade80; }
+.telemetry-value.down { color: #60a5fa; }
+.telemetry-value.neutral { color: #fb923c; }
+.telemetry-empty {
+  color: #475569;
+  font-size: 0.72rem;
+  font-style: italic;
+}
+.badge {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 4px;
+  font-size: 0.62rem;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+}
+.badge-eth-btc {
+  background: #312e81;
+  color: #a5b4fc;
+}

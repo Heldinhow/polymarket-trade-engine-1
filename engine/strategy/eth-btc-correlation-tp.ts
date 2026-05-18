@@ -14,9 +14,9 @@ const envNum = (k: string, d: number): number => {
   return Number.isFinite(p) ? p : d;
 };
 
-const MIN_DIVERGENCE = envNum("ETH_BTC_CORR_MIN_DIVERGENCE", 0.20);
+const MIN_DIVERGENCE = envNum("ETH_BTC_CORR_MIN_DIVERGENCE", 0.18);
 const SYNC_LOOKBACK = envNum("ETH_BTC_CORR_SYNC_LOOKBACK", 5);
-const SYNC_THRESHOLD = envNum("ETH_BTC_CORR_SYNC_THRESHOLD", 0.80);
+const SYNC_THRESHOLD = envNum("ETH_BTC_CORR_SYNC_THRESHOLD", 0.65);
 const MAX_ENTRY_PRICE = envNum("ETH_BTC_CORR_MAX_ENTRY_PRICE", 0.40);
 const SHARES = envNum("ETH_BTC_CORR_SHARES", 10);
 const STOP_SEC = envNum("ETH_BTC_CORR_STOP_SEC", 30);
@@ -216,6 +216,15 @@ export const ethBtcCorrelationTp: Strategy = async (ctx) => {
             `[eth-btc-correlation-tp] BUY ${signal.side} filled @ ${actualEntry.toFixed(4)} (${filledShares} shares)`,
             "green",
           );
+
+          if (filledShares < 5) {
+            ctx.log(
+              `[eth-btc-correlation-tp] SELL skipped — filled shares (${filledShares}) below minimum of 5 — holding to end`,
+              "yellow",
+            );
+            // No TP order, no release — hold through resolution
+            return;
+          }
 
           const buyCost = actualEntry * filledShares;
           const sellRevenue = sellPrice * filledShares;

@@ -3,6 +3,7 @@ import { useLogs } from "./hooks/useLogs";
 import { MarketRunsChart } from "./components/MarketRunsChart";
 import { StrategyWinRateChart } from "./components/StrategyWinRateChart";
 import { RunDetail } from "./components/RunDetail";
+import { TelemetryPanel } from "./components/TelemetryPanel";
 import { SettingsButton } from "./components/SettingsButton";
 import { GlobalFilters } from "./components/GlobalFilters";
 import { SettingsProvider, useSettings } from "./settings";
@@ -52,6 +53,7 @@ function AppInner() {
         onRateChange={setMidRate}
       />
       <RunDetail runs={filteredRuns} slug={selectedSlug} onSelect={setSelectedSlug} />
+      <TelemetryPanel run={selectedSlug ? filteredRuns.find((r) => r.filename === selectedSlug) ?? null : null} />
     </div>
   );
 }

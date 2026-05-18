@@ -38,10 +38,10 @@ export const twoSidedTp: Strategy = async (ctx) => {
         );
         if (filledShares < 5) {
           ctx.log(
-            `[${ctx.slug}] two-sided-tp: UP sell skipped — filled shares (${filledShares}) below minimum of 5`,
+            `[${ctx.slug}] two-sided-tp: UP sell skipped — filled shares (${filledShares}) below minimum of 5 — holding to end`,
             "yellow",
           );
-          return;
+          return; // No sell order, no release — hold position through resolution
         }
         ctx.postOrders([
           {
@@ -101,10 +101,10 @@ export const twoSidedTp: Strategy = async (ctx) => {
         );
         if (filledShares < 5) {
           ctx.log(
-            `[${ctx.slug}] two-sided-tp: DOWN sell skipped — filled shares (${filledShares}) below minimum of 5`,
+            `[${ctx.slug}] two-sided-tp: DOWN sell skipped — filled shares (${filledShares}) below minimum of 5 — holding to end`,
             "yellow",
           );
-          return;
+          return; // No sell order, no release — hold position through resolution
         }
         ctx.postOrders([
           {

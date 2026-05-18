@@ -371,6 +371,8 @@ export class MarketLifecycle {
       },
       setTelemetry: (telemetry) => {
         this._strategyTelemetry = { ...this._strategyTelemetry, ...telemetry };
+        // Log telemetry to file for analysis dashboard
+        this._marketLogger.logTelemetry(telemetry as any);
       },
     };
 
@@ -1014,6 +1016,18 @@ export class MarketLifecycle {
     const slot = slotFromSlug(this.slug);
     const data = this.apiQueue.marketResult.get(slot.startTime);
 
+    // Always log a resolution entry (with or without close price)
+    this._marketLogger.log({
+      type: "resolution",
+      direction: (data?.closePrice && data.closePrice > (data.openPrice ?? 0)) ? "UP" : "DOWN",
+      openPrice: data?.openPrice ?? 0,
+      closePrice: data?.closePrice ?? 0,
+      unfilledShares: [...held.values()].reduce((a, b) => a + Math.max(0, b), 0),
+      payout: 0,
+      pnl: parseFloat(pnl.toFixed(4)),
+    });
+    this._marketLogger.flush();
+
     if (data?.closePrice) {
       const resolvedUp = data.closePrice > data.openPrice;
       const upToken = this._clobTokenIds![0];
@@ -1036,15 +1050,6 @@ export class MarketLifecycle {
         `[${this.slug}] Resolved ${resolvedUp ? "UP" : "DOWN"}. PnL: ${this._pnl >= 0 ? "+" : ""}$${this._pnl.toFixed(2)}`,
         this._pnl >= 0 ? "green" : "red",
       );
-      this._marketLogger.log({
-        type: "resolution",
-        direction: resolvedUp ? "UP" : "DOWN",
-        openPrice: data.openPrice,
-        closePrice: data.closePrice,
-        unfilledShares,
-        payout,
-        pnl: this._pnl,
-      });
     } else {
       this._pnl = parseFloat(pnl.toFixed(4));
       this._log(

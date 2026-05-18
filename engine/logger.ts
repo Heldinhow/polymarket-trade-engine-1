@@ -21,6 +21,27 @@ type LogEntry =
     }
   | { type: "info"; msg: string; reason?: string }
   | {
+      type: "telemetry";
+      signal?: {
+        baseAsset: string;
+        targetAsset: string;
+        side: string;
+        basePrice: number;
+        targetPrice: number;
+        difference: number;
+      };
+      sync?: {
+        syncRate: number;
+        concordant: number;
+        divergent: number;
+      };
+      position?: {
+        side: string;
+        shares: number;
+        entryPrice: number;
+      } | null;
+    }
+  | {
       type: "resolution";
       direction: "UP" | "DOWN";
       openPrice: number;
@@ -134,6 +155,11 @@ export class Logger {
     this._entries = [];
   }
 
+  /** Force-flush all buffered entries to disk. Call this before process exit. */
+  flush() {
+    this._flush();
+  }
+
   /** Log a structured NDJSON entry. Automatically prepends an orderbook snapshot. */
   log(entry: LogEntry) {
     this._writeSnapshot();
@@ -143,6 +169,23 @@ export class Logger {
   /** Write a standalone orderbook snapshot. */
   snapshot() {
     this._writeSnapshot();
+  }
+
+  /** Log telemetry data from the strategy. */
+  logTelemetry(telemetry: {
+    signal?: {
+      baseAsset: string;
+      targetAsset: string;
+      side: string;
+      basePrice: number;
+      targetPrice: number;
+      difference: number;
+    };
+    sync?: { syncRate: number; concordant: number; divergent: number };
+    position?: { side: string; shares: number; entryPrice: number } | null;
+  }) {
+    this._writeSnapshot();
+    this._append({ type: "telemetry", ...telemetry });
   }
 
   private _writeSnapshot() {
